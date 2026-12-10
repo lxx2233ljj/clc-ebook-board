@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import config, db, meta, sync
+from . import config, convert, db, extract, meta, sync
 from .db import one, rows
 from .scanner import UNCATEGORIZED
 
@@ -148,11 +148,16 @@ def health():
 @app.get("/api/config")
 def get_config():
     cfg = config.load_config()
+    cal = config.find_calibre()
     return {
         "auto_apply_threshold": cfg.get("auto_apply_threshold", config.AUTO_APPLY_THRESHOLD),
         "match_threshold": cfg.get("match_threshold", config.MATCH_THRESHOLD),
         "online_fetch": config.ENABLE_ONLINE_FETCH,
         "book_exts": sorted(config.BOOK_EXTS),
+        "convert_targets": config.CONVERT_TARGETS,
+        "calibre": {"ok": cal.get("ok"), "version": cal.get("version")},
+        "data_dir": config.DATA_DIR,
+        "config_path": config.CONFIG_PATH,
     }
 
 
@@ -179,7 +184,12 @@ def libraries():
 
 
 @app.get("/api/tree")
-def tree(library_id: int, include_missing: bool = False):
+def tree(library_id: int, include_missing: bool = False, only_filled: bool = True):
+    """返回分类目录树。
+
+    only_filled=True 时剪掉整棵子树都没有书的目录：目录树只呈现"真正装着书"的地方，
+    避免一屏空文件夹。剪枝在算完 total_count 之后做，父子关系不丢。
+    """
     conn = _conn()
     try:
         lib = _lib_or_404(conn, library_id)
@@ -200,12 +210,28 @@ def tree(library_id: int, include_missing: bool = False):
             for ch in sorted(node["children"], key=lambda x: (x["clc_code"] or "", x["name"])):
                 total += walk(ch, acc)
             node["total_count"] = total
+            node["child_total"] = total - node["book_count"]
             acc.append(node["id"])
             return total
 
         for r in roots:
             walk(r, [])
-        return {"library": lib, "roots": roots}
+
+        dropped = 0
+        if only_filled:
+            def prune(nodes):
+                nonlocal dropped
+                keep = []
+                for n in nodes:
+                    n["children"] = prune(n["children"])
+                    if n.get("total_count", 0) > 0:
+                        keep.append(n)
+                    else:
+                        dropped += 1
+                return keep
+            roots = prune(roots)
+        return {"library": lib, "roots": roots, "pruned": dropped,
+                "only_filled": only_filled}
     finally:
         conn.close()
 
@@ -522,7 +548,10 @@ def stats(library_id: int):
         meta_dist = rows(conn, "SELECT meta_status name, COUNT(*) count FROM books"
                                " WHERE library_id=? AND status='active' GROUP BY meta_status",
                          (library_id,))
-        filled = sum(m["count"] for m in meta_dist if m["name"] in ("seed", "fetched", "manual"))
+        filled = sum(m["count"] for m in meta_dist if m["name"] in ("seed", "fetched", "manual",
+                                                                    "embedded"))
+        covers = one(conn, "SELECT COUNT(*) c FROM books WHERE library_id=? AND status='active'"
+                           " AND IFNULL(has_cover,0)=1", (library_id,))["c"]
 
         # 顶层分类分布
         tops = rows(conn, "SELECT * FROM categories WHERE library_id=? AND depth=1 AND"
@@ -593,7 +622,8 @@ def stats(library_id: int):
             "cards": {"books": books_n, "files": files_n, "size_bytes": size, "dirs": dirs_n,
                       "pending": pending, "missing": missing, "loose": loose,
                       "empty_dirs": empty_dirs, "duplicates": dup,
-                      "meta_filled": filled,
+                      "meta_filled": filled, "covers": covers,
+                      "cover_rate": round(covers / books_n * 100, 1) if books_n else 0,
                       "meta_rate": round(filled / books_n * 100, 1) if books_n else 0},
             "meta_dist": meta_dist, "cat_dist": cat_dist, "fmt_dist": fmt_dist,
             "author_top": author_top, "pub_top": pub_top, "tag_top": tag_top,
@@ -725,7 +755,13 @@ def do_sync(body: SyncBody):
         sync.ensure_libraries(conn, cfg)
         summary = sync.run_sync(conn, cfg, lib_ids=None, trigger="manual")
         rebuild_fts(conn)
-        return {"ok": True, "summary": summary}
+        st = config.load_settings()
+        auto = None
+        if st.get("auto_extract_on_sync"):
+            # 同步后自动补一轮封面/元数据（只处理还缺的，跑在后台）
+            auto = extract.start_auto(only_missing=True,
+                                      want_cover=bool(st.get("auto_extract_covers", True)))
+        return {"ok": True, "summary": summary, "auto_extract": auto}
     finally:
         conn.close()
         _sync_lock.release()
@@ -775,6 +811,35 @@ def issues(library_id: int):
                 "cross_duplicates": cross_only}
     finally:
         conn.close()
+
+
+# ------------------------------------------------------------------ 封面（实图）
+@app.get("/api/cover/{book_id}.img")
+def cover_image(book_id: int):
+    """返回从电子书里提取出来的真实封面；没有则 404，前端回退到 SVG 书脊。"""
+    conn = _conn()
+    try:
+        b = one(conn, "SELECT id, cover_path, has_cover, updated_at FROM books WHERE id=?",
+                (book_id,))
+        if not b or not b.get("has_cover") or not b.get("cover_path"):
+            raise HTTPException(404, "没有封面图")
+        path = os.path.join(config.DATA_DIR, b["cover_path"])
+        if not os.path.exists(path):
+            raise HTTPException(404, "封面文件已丢失")
+        ext = os.path.splitext(path)[1].lower()
+        media = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
+                 ".gif": "image/gif", ".webp": "image/webp", ".bmp": "image/bmp"}.get(ext,
+                                                                                    "image/jpeg")
+        return FileResponse(path, media_type=media,
+                            headers={"Cache-Control": "max-age=86400"})
+    finally:
+        conn.close()
+
+
+# ------------------------------------------------------------------ 扩展接口
+from . import routes2 as _routes2   # noqa: E402  （放在末尾避免循环导入）
+
+app.include_router(_routes2.router)
 
 
 # ------------------------------------------------------------------ 静态前端
