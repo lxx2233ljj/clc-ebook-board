@@ -4,6 +4,14 @@ data/library.db-wal
 data/library.db-shm
 data/*.bak
 
+# 运行时生成的封面、转换产物与设置偏好
+ data/covers/
+data/converted/
+data/settings.json
+
+# 演示书库（由 scripts/gen_sample_library.py 生成）
+sample-library/
+
 # 构建产物
 dist/
 
