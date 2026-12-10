@@ -1,35 +1,13 @@
-# 运行时索引库（可由同步重建，不入库）
+# 运行期数据与生成物
 data/library.db
 data/library.db-wal
 data/library.db-shm
-data/*.bak
-
-# 运行时生成的封面、转换产物与设置偏好
- data/covers/
-data/converted/
 data/settings.json
-
-# 演示书库（由 scripts/gen_sample_library.py 生成）
+data/covers/
+data/converted/
 sample-library/
-
-# 构建产物
-dist/
-
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-.pytest_cache/
-
-# 打包产物
-*.zip
-
-# 本地覆盖配置（按需）
-data/libraries.local.yml
-
-# 系统 / 编辑器
+**/__pycache__/
+*.pyc
+*.log
+nohup.out
 .DS_Store
-Thumbs.db
-.idea/
-.vscode/
