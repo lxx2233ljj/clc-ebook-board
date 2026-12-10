@@ -362,7 +362,7 @@ def rollback_event(conn, evt):
                       plan["file_id"]))
         if before.get("old_cat_id"):
             conn.execute("UPDATE books SET library_id=?, category_id=?, folder_rel_path=?"
-                         " WHERE id=?", (before.get("old_lib"), before.get("old_cat_id"),
+                         " WHERE id=?", (before.get("old_lib"), before["old_cat_id"],
                                          before.get("old_folder"), plan["book_id"]))
         return
 
