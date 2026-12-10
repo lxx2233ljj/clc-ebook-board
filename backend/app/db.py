@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS libraries(
   key TEXT UNIQUE NOT NULL,
   name TEXT NOT NULL,
   root_path TEXT NOT NULL,
-  color TEXT DEFAULT '#409EFF',
+  color TEXT DEFAULT '#7cb9a8',
   sort_order INTEGER DEFAULT 0,
   sync_interval INTEGER DEFAULT 15,
   last_sync_at TEXT,
@@ -57,10 +57,14 @@ CREATE TABLE IF NOT EXISTS books(
   language TEXT,
   summary TEXT,
   cover_color TEXT,
+  cover_path TEXT,
+  cover_source TEXT,
+  has_cover INTEGER DEFAULT 0,
   primary_format TEXT,
   series TEXT,
   meta_status TEXT DEFAULT 'pending',
   meta_source TEXT,
+  meta_checked_at TEXT,
   status TEXT DEFAULT 'active',
   missing_since TEXT,
   created_at TEXT,
@@ -167,7 +171,34 @@ CREATE TABLE IF NOT EXISTS ignored_changes(
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_ignored_key ON ignored_changes(
   type, IFNULL(old_path,''), IFNULL(new_path,''), IFNULL(old_library_id,0), IFNULL(new_library_id,0));
+
+-- 内置转换任务（calibre ebook-convert）
+CREATE TABLE IF NOT EXISTS convert_jobs(
+  id INTEGER PRIMARY KEY,
+  book_id INTEGER,
+  file_id INTEGER,
+  library_id INTEGER,
+  title TEXT,
+  source_format TEXT,
+  target TEXT,
+  status TEXT DEFAULT 'queued',
+  message TEXT,
+  out_path TEXT,
+  out_size INTEGER,
+  engine TEXT,
+  created_at TEXT,
+  finished_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_conv_status ON convert_jobs(status);
 """
+
+# 老库升级：新增列（ALTER TABLE 幂等处理）
+BOOK_COLUMNS = [
+    ("cover_path", "TEXT"),
+    ("cover_source", "TEXT"),
+    ("has_cover", "INTEGER DEFAULT 0"),
+    ("meta_checked_at", "TEXT"),
+]
 
 
 def get_conn():
@@ -183,9 +214,18 @@ def init_db():
     conn = get_conn()
     try:
         conn.executescript(SCHEMA)
+        migrate(conn)
         conn.commit()
     finally:
         conn.close()
+
+
+def migrate(conn):
+    """给早于本版本创建的库补列，重复执行安全。"""
+    have = {r["name"] for r in conn.execute("PRAGMA table_info(books)").fetchall()}
+    for name, decl in BOOK_COLUMNS:
+        if name not in have:
+            conn.execute(f"ALTER TABLE books ADD COLUMN {name} {decl}")
 
 
 def rows(conn, sql, params=()):
