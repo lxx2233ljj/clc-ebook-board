@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>电子书看板</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css?v=1.5">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">📚 电子书看板</div>
+  <div class="lib-switch">
+    <label for="libSelect">书库</label>
+    <select id="libSelect"></select>
+  </div>
+  <div class="search">
+    <input id="q" type="search" placeholder="搜索书名 / 作者 / 出版社 / ISBN / 简介">
+    <button id="searchBtn" class="btn">搜索</button>
+    <button id="clearBtn" class="btn ghost" title="清空筛选">重置</button>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="browse" class="active">书库浏览</button>
+    <button data-tab="dash">数据看板</button>
+    <button data-tab="changes">变更中心<span id="pendingBadge" class="badge hidden"></span></button>
+    <button data-tab="issues">整理建议</button>
+  </nav>
+  <button id="syncBtn" class="btn primary">立即同步</button>
+</header>
+
+<main>
+  <!-- 浏览 -->
+  <section id="tab-browse" class="tab active">
+    <aside class="sidebar">
+      <div class="dim-tabs" id="dimTabs">
+        <button data-dim="category" class="active">目录</button>
+        <button data-dim="format">格式</button>
+        <button data-dim="author">作者</button>
+        <button data-dim="tag">标签</button>
+        <button data-dim="publisher">出版社</button>
+        <button data-dim="year">年份</button>
+        <button data-dim="status">状态</button>
+      </div>
+      <div class="dim-panel" id="dimPanel"></div>
+    </aside>
+    <div class="content">
+      <div class="crumbs" id="crumbs"></div>
+      <div class="chips" id="chips"></div>
+      <div class="toolbar">
+        <span id="resultCount" class="muted"></span>
+        <div class="spacer"></div>
+        <label class="muted">排序</label>
+        <select id="sortSelect">
+          <option value="default">书名</option>
+          <option value="author">作者</option>
+          <option value="year">出版年份（新→旧）</option>
+          <option value="year_asc">出版年份（旧→新）</option>
+          <option value="created">入库时间</option>
+          <option value="updated">最近更新</option>
+        </select>
+        <div class="view-toggle" id="viewToggle">
+          <button data-view="grid" class="active" title="封面网格">▦</button>
+          <button data-view="table" title="列表">☰</button>
+        </div>
+      </div>
+      <div id="list" class="list grid"></div>
+      <div id="pager" class="pager"></div>
+    </div>
+  </section>
+
+  <!-- 看板 -->
+  <section id="tab-dash" class="tab">
+    <div id="dash" class="dash"></div>
+  </section>
+
+  <!-- 变更中心 -->
+  <section id="tab-changes" class="tab">
+    <div class="changes-wrap">
+      <div class="batches" id="batches"></div>
+      <div class="events" id="events"></div>
+    </div>
+  </section>
+
+  <!-- 整理建议 -->
+  <section id="tab-issues" class="tab">
+    <div id="issues" class="issues"></div>
+  </section>
+</main>
+
+<div id="drawer" class="drawer hidden"></div>
+<div id="toast" class="toast hidden"></div>
+<script src="app.js?v=1.5"></script>
+</body>
+</html>
