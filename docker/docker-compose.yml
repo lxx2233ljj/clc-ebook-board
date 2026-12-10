@@ -1,0 +1,35 @@
+# 电子书看板（中图法分类）部署示例
+#
+# 用法：
+#   1. 复制本文件到部署目录，按实际路径改 volumes 与 ports
+#   2. 准备数据目录：mkdir -p ./data，并放入 libraries.yml（见 docs/部署手册.md）
+#   3. 启动：docker compose -f docker-compose.yml up -d
+#   4. 打开：http://<NAS 地址>:8090
+#
+# 说明：电子书目录一律只读挂载（ro），系统不会修改、不会移动你的任何文件。
+
+services:
+  ebook-board:
+    image: ebook-board:latest
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: ebook-board
+    restart: unless-stopped
+    ports:
+      - "8090:8080"
+    environment:
+      # 索引库与配置所在目录（容器内）
+      DATA_DIR: /data
+      # 置信度阈值：>= auto_apply_threshold 自动应用；>= match_threshold 才算候选
+      AUTO_APPLY_THRESHOLD: "0.95"
+      MATCH_THRESHOLD: "0.90"
+      # 在线抓取元数据（Google Books / Open Library）；内网无外网时设为 0
+      ENABLE_ONLINE_FETCH: "1"
+    volumes:
+      # 数据目录：索引库 library.db、书库配置 libraries.yml
+      - ./data:/data
+      # 电子书目录：只读挂载，冒号左边换成 NAS 上的真实路径
+      - /volume1/books/中图法主库:/books/main:ro
+      - /volume1/books/计算机专题:/books/cs:ro
+      - /volume1/books/待整理:/books/inbox:ro

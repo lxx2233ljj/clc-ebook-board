@@ -1,0 +1,27 @@
+# 运行时索引库（可由同步重建，不入库）
+data/library.db
+data/library.db-wal
+data/library.db-shm
+data/*.bak
+
+# 构建产物
+dist/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# 打包产物
+*.zip
+
+# 本地覆盖配置（按需）
+data/libraries.local.yml
+
+# 系统 / 编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

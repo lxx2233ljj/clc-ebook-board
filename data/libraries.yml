@@ -1,0 +1,38 @@
+# 书库清单与库级解析规则
+# path 支持两种写法：
+#   - 相对路径（相对工程根目录），如 sample-library/main —— 克隆仓库后直接跑演示
+#   - 绝对路径，如 /libraries/main —— docker 部署时由 compose 把 NAS 目录只读挂载到这些路径
+auto_apply_threshold: 0.95   # 置信度达到该值才自动应用，否则进变更中心待确认
+match_threshold: 0.90        # 目录相似度匹配阈值
+
+libraries:
+  - key: main
+    name: 中图法主库
+    path: sample-library/main
+    color: "#409EFF"
+    sync_interval: 15
+    rules:
+      max_depth: 6
+      detect_clc_code: true
+      ignore_dirs: ["@eaDir", "temp", "待整理"]
+      loose_files_policy: uncategorized
+
+  - key: cs
+    name: 计算机专题
+    path: sample-library/cs
+    color: "#67C23A"
+    sync_interval: 30
+    rules:
+      max_depth: 3
+      detect_clc_code: false
+      loose_files_policy: uncategorized
+
+  - key: inbox
+    name: 待整理
+    path: sample-library/inbox
+    color: "#E6A23C"
+    sync_interval: 0        # 0 = 仅手动同步
+    rules:
+      max_depth: 1
+      treat_root_as_category: false
+      loose_files_policy: root
