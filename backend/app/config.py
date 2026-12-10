@@ -43,7 +43,7 @@ DEFAULT_SETTINGS = {
 
 # ------------------------------------------------------------------ 书库配置
 def _resolve_path(p):
-    """相对路径按工程根目录解析；绕对路径原样返回。"""
+    """相对路径按工程根目录解析；绝对路径原样返回。"""
     p = (p or "").strip()
     if not p:
         return ""
@@ -67,7 +67,7 @@ def load_config():
         lib.setdefault("sync_interval", 15)
         lib.setdefault("color", "#7cb9a8")
         # 相对路径按工程根目录解析：仓库克隆下来直接就能跑演示书库，
-        # 容器部署时用绕对挂载路径（如 /libraries/main）不受影响。
+        # 容器部署时用绝对挂载路径（如 /libraries/main）不受影响。
         lib["path"] = _resolve_path(lib.get("path"))
         lib["raw_path"] = lib.get("path")
     return cfg
@@ -104,7 +104,7 @@ def save_config(cfg):
     tmp = CONFIG_PATH + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         f.write("# 书库清单与库级解析规则（由「设置」页面维护，可手工编辑）\n")
-        f.write("# path 支持相对工程根目录的路径，也支持 /libraries/main 这类绕对路径\n")
+        f.write("# path 支持相对工程根目录的路径，也支持 /libraries/main 这类绝对路径\n")
         yaml.safe_dump(out, f, allow_unicode=True, sort_keys=False, default_flow_style=False)
     os.replace(tmp, CONFIG_PATH)
     return out
